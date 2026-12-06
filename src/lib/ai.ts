@@ -1,4 +1,4 @@
-import { useAppStore } from '../store';
+import { useAppStore } from '../core/store/appStore';
 
 export type AIProvider = 'openai' | 'anthropic' | 'groq';
 

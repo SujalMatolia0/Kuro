@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { ExternalLink, Clock, Key, Copy, EyeOff, Trash2 } from 'lucide-react';
-import { useAppStore } from '../../../store';
-import { instanceQueries } from '../../../db/queries';
-import PinModal from '../../../components/PinModal';
+import { useAppStore } from '../../../core/store/appStore';
+import { instanceQueries } from '../db/queries';
+import PinModal from '../../../core/shell/PinModal';
 
 interface InstanceCardProps {
   instance: any;
@@ -18,11 +18,7 @@ const InstanceCard: React.FC<InstanceCardProps> = ({ instance, onUpdate, refresh
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<'view' | 'launch' | null>(null);
   
-  useEffect(() => {
-    checkStatus();
-  }, [instance.url, refreshKey]);
-
-  const checkStatus = async () => {
+  const checkStatus = useCallback(async () => {
     setStatus('checking');
     try {
       if (instance.expiryDate && new Date(instance.expiryDate) < new Date()) {
@@ -31,10 +27,14 @@ const InstanceCard: React.FC<InstanceCardProps> = ({ instance, onUpdate, refresh
       }
       const isActive = await window.electron.net.checkStatus(instance.url);
       setStatus(isActive ? 'active' : 'unreachable');
-    } catch (e) {
+    } catch {
       setStatus('unreachable');
     }
-  };
+  }, [instance.url, instance.expiryDate]);
+
+  useEffect(() => {
+    checkStatus();
+  }, [checkStatus, refreshKey]);
 
   const handleDelete = async () => {
     if (confirm(`Are you sure you want to delete "${instance.name}"? This action cannot be undone.`)) {

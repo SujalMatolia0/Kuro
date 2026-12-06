@@ -1,10 +1,11 @@
-import { Shield, Monitor, AlertOctagon, Cpu, Key, CheckCircle2, XCircle, RefreshCw, Download, Upload, Sun, Moon, Users, UserPlus, Trash2, Keyboard } from 'lucide-react';
-import { useAppStore } from '../../store';
+import { Shield, Monitor, AlertOctagon, Cpu, Key, CheckCircle2, XCircle, RefreshCw, Download, Upload, Sun, Moon, Users, UserPlus, Trash2, Keyboard, CloudUpload, CloudDownload } from 'lucide-react';
+import { useAppStore } from '../../core/store/appStore';
 import { useState, useRef } from 'react';
 import { getAIService } from '../../lib/ai';
-import { SHORTCUTS } from '../../utils/useKeyboardShortcuts';
-import { exportBackup, importBackup } from '../../utils/backup';
-import { supabase } from '../../lib/supabase';
+import { SHORTCUTS } from '../../shared/utils/useKeyboardShortcuts';
+import { exportBackup, importBackup } from '../../shared/utils/backup';
+import { supabase } from '../../core/db/cloudDb';
+import { forceFullSync, pullCloudData } from '../../shared/utils/dataMigration';
 
 const Settings = () => {
   const { settings, updateSettings, setUnlocked, profile } = useAppStore();
@@ -13,6 +14,9 @@ const Settings = () => {
   const [isImporting, setIsImporting] = useState(false);
   const [importResult, setImportResult] = useState<{ status: 'idle' | 'success' | 'error'; message: string }>({ status: 'idle', message: '' });
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<{ status: 'idle' | 'success' | 'error'; message: string }>({ status: 'idle', message: '' });
 
   // Team management state
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
@@ -72,6 +76,42 @@ const Settings = () => {
     setIsImporting(false);
     
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleSyncPush = async () => {
+    if (!profile.email) return;
+    setIsSyncing(true);
+    setSyncResult({ status: 'idle', message: '' });
+    try {
+      const stats = await forceFullSync(profile.email);
+      if (stats.errors.length > 0) {
+        setSyncResult({ status: 'error', message: `Sync completed with errors: ${stats.errors.join(', ')}` });
+      } else {
+        setSyncResult({ status: 'success', message: `Successfully pushed ${stats.notesMigrated} notes to cloud!` });
+      }
+    } catch (e: any) {
+      setSyncResult({ status: 'error', message: e.message || 'Sync push failed.' });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleSyncPull = async () => {
+    if (!profile.email) return;
+    setIsSyncing(true);
+    setSyncResult({ status: 'idle', message: '' });
+    try {
+      const stats = await pullCloudData(profile.email);
+      if (stats.errors.length > 0) {
+        setSyncResult({ status: 'error', message: `Pull completed with errors: ${stats.errors.join(', ')}` });
+      } else {
+        setSyncResult({ status: 'success', message: `Successfully pulled ${stats.notesMigrated} notes from cloud!` });
+      }
+    } catch (e: any) {
+      setSyncResult({ status: 'error', message: e.message || 'Sync pull failed.' });
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
 
@@ -274,6 +314,33 @@ const Settings = () => {
                   {importResult.message}
                 </div>
               )}
+
+              {/* Cloud Sync Buttons */}
+              <div className="border-t border-border/50 pt-4 mt-4 space-y-3">
+                <label className="text-[10px] font-black text-text-muted uppercase tracking-widest ml-1">Cloud Synchronization</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button 
+                    onClick={handleSyncPush}
+                    disabled={isSyncing || !profile.email}
+                    className="p-3 rounded-xl border border-border bg-background-primary hover:border-accent-green/30 text-[10px] font-black uppercase tracking-widest text-text-muted hover:text-accent-green transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {isSyncing ? <RefreshCw size={14} className="animate-spin" /> : <CloudUpload size={14} />} Push Data
+                  </button>
+                  <button 
+                    onClick={handleSyncPull}
+                    disabled={isSyncing || !profile.email}
+                    className="p-3 rounded-xl border border-border bg-background-primary hover:border-accent-blue/30 text-[10px] font-black uppercase tracking-widest text-text-muted hover:text-accent-blue transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {isSyncing ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />} Fetch Data
+                  </button>
+                </div>
+                {syncResult.status !== 'idle' && (
+                  <div className={`p-3 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 animate-in fade-in duration-300 ${syncResult.status === 'success' ? 'bg-accent-green/10 text-accent-green border border-accent-green/20' : 'bg-accent-red/10 text-accent-red border border-accent-red/20'}`}>
+                    {syncResult.status === 'success' ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                    {syncResult.message}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

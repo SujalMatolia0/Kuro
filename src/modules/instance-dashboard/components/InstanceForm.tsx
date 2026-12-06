@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import Modal from '../../../components/Modal';
-import { useAppStore } from '../../../store';
-import { instanceQueries } from '../../../db/queries';
-import PinModal from '../../../components/PinModal';
+import Modal from '../../../shared/components/Modal';
+import { useAppStore } from '../../../core/store/appStore';
+import { instanceQueries } from '../db/queries';
+import PinModal from '../../../core/shell/PinModal';
 
 interface InstanceFormProps {
   isOpen: boolean;

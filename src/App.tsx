@@ -1,14 +1,14 @@
 import React from 'react';
-import { useAppStore } from './store';
-import OnboardingWizard from './modules/onboarding/OnboardingWizard';
-import LoginPage from './components/LoginPage';
-import { Shell } from './components/Shell';
-import { getSession, onAuthStateChange } from './lib/auth';
-import { performAuditCleanup } from './lib/audit';
-import { cloudProfileQueries } from './db/cloudQueries';
-import { autoSyncNotes } from './lib/sync';
-import { sfx } from './lib/sfx';
-import { Spinner } from './components/Spinner';
+import { useAppStore } from './core/store/appStore';
+import OnboardingWizard from './core/onboarding/OnboardingWizard';
+import LoginPage from './core/shell/LoginPage';
+import { Shell } from './core/shell/Shell';
+import { getSession, onAuthStateChange } from './core/auth/auth';
+import { performAuditCleanup } from './core/audit/auditLogger';
+import { cloudProfileQueries } from './core/db/cloudDb';
+import { sfx } from './core/shell/sfx';
+import { Spinner } from './shared/components/Spinner';
+import { runAllMigrations } from './core/db/migrationRunner';
 
 function App() {
   const { user, setUser, settings, updateSettings, profile } = useAppStore();
@@ -34,13 +34,19 @@ function App() {
     if (user && settings.isOnboarded && profile.email) {
       performAuditCleanup();
       cloudProfileQueries.syncProfile(profile);
-      autoSyncNotes(profile.email);
     }
-  }, [user, settings.isOnboarded, profile.email]);
+  }, [user, settings.isOnboarded, profile.email, profile]);
 
-  // Initialize Session
+  // Initialize Session and Migrations
   React.useEffect(() => {
     const init = async () => {
+      // Run module migrations first
+      try {
+        await runAllMigrations();
+      } catch (err) {
+        console.error('[App] Failed running migrations at boot:', err);
+      }
+
       const sessionUser = await getSession();
       if (sessionUser) {
         setUser({

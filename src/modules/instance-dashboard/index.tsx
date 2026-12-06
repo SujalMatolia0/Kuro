@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
-import { useAppStore } from '../../store';
-import { instanceQueries } from '../../db/queries';
+import { useAppStore } from '../../core/store/appStore';
+import { instanceQueries } from './db/queries';
 import InstanceCard from './components/InstanceCard';
 import InstanceForm from './components/InstanceForm';
-import EmptyState from '../../components/EmptyState';
+import EmptyState from '../../shared/components/EmptyState';
 import { Server } from 'lucide-react';
 
 const InstanceDashboard = () => {
@@ -14,19 +14,18 @@ const InstanceDashboard = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  useEffect(() => {
-    if (activeWorkspace) {
-      loadInstances();
-    }
-  }, [activeWorkspace]);
-
-  const loadInstances = async () => {
+  const loadInstances = useCallback(async () => {
+    if (!activeWorkspace) return;
     setIsRefreshing(true);
     const list = await instanceQueries.getByWorkspace(activeWorkspace.id);
     setInstances(list);
     setRefreshKey(prev => prev + 1);
     setIsRefreshing(false);
-  };
+  }, [activeWorkspace]);
+
+  useEffect(() => {
+    loadInstances();
+  }, [loadInstances]);
 
   const projectInstances = instances.filter(i => i.type === 'project');
   const demoInstances = instances.filter(i => i.type === 'demo');

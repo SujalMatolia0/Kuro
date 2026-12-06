@@ -1,16 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   DndContext, DragOverlay, closestCorners,
   KeyboardSensor, PointerSensor, useSensor, useSensors,
   defaultDropAnimationSideEffects,
 } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { useAppStore } from '../../store';
-import { taskQueries, instanceQueries } from '../../db/queries';
+import { useAppStore } from '../../core/store/appStore';
+import { taskQueries, instanceQueries } from './db/queries';
 import KanbanColumn from './components/KanbanColumn';
 import { Plus, Filter, Search, Server } from 'lucide-react';
 import TaskCard from './components/TaskCard';
-import Modal from '../../components/Modal';
+import Modal from '../../shared/components/Modal';
 import type { TaskStatus, Task } from './types';
 
 const COLUMNS: { id: TaskStatus; label: string; color: string }[] = [
@@ -42,24 +42,22 @@ const TaskTracker = () => {
     }),
   );
 
-  useEffect(() => {
-    if (activeWorkspace) {
-      loadTasks();
-      loadInstances();
-    }
-  }, [activeWorkspace]);
-
-  const loadTasks = async () => {
+  const loadTasks = useCallback(async () => {
     if (!activeWorkspace) return;
     const list = await taskQueries.getByWorkspace(activeWorkspace.id);
     setTasks(list);
-  };
+  }, [activeWorkspace]);
 
-  const loadInstances = async () => {
+  const loadInstances = useCallback(async () => {
     if (!activeWorkspace) return;
     const list = await instanceQueries.getByWorkspace(activeWorkspace.id);
     setInstances(list.map((i: any) => ({ id: i.id, name: i.name, url: i.url })));
-  };
+  }, [activeWorkspace]);
+
+  useEffect(() => {
+    loadTasks();
+    loadInstances();
+  }, [loadTasks, loadInstances]);
 
   const handleOpenTaskModal = (status: TaskStatus = 'IN_PROGRESS') => {
     setNewTaskStatus(status);

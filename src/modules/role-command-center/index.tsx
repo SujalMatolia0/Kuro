@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAppStore } from '../../store';
+import { useAppStore } from '../../core/store/appStore';
 import { Cpu, Search, Users, Shield, ChevronRight, Server } from 'lucide-react';
 
 const RoleCommandCenter = () => {
